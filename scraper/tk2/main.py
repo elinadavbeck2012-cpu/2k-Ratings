@@ -112,7 +112,9 @@ class Run:
         try:
             return parse_official(self.f.get(OFFICIAL_URL))["updated"]
         except (FetchError, ParseError, ValueError) as exc:
-            self.err(f"official page: {exc}")
+            # backup source only (it blocks some cloud servers): note it, do not fail the run
+            log.warning("official page unavailable: %s", exc)
+            self.notes.append(f"official page unavailable: {exc}")
             return None
 
     # ---------- backfill ----------
