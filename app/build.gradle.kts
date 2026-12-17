@@ -9,12 +9,6 @@ plugins {
     id("io.github.takahirom.roborazzi")
 }
 
-// google-services.json comes from a GitHub Secret at build time. Without it the app still
-// builds and runs, just without a server connection.
-if (file("google-services.json").exists()) {
-    apply(plugin = "com.google.gms.google-services")
-}
-
 // Signing values come from environment variables set by the CI workflow (GitHub Secrets).
 val keystoreFile = System.getenv("KEYSTORE_FILE")?.let { file(it) }
 val keystorePassword = System.getenv("KEYSTORE_PASSWORD")
@@ -29,8 +23,10 @@ android {
         targetSdk = 35
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("VERSION_NAME") ?: "1.0.0"
-        buildConfigField("String", "RELEASES_URL",
-            "\"https://github.com/${System.getenv("GITHUB_REPOSITORY") ?: "elinadavbeck2012-cpu/2k-ratings"}/releases/latest\"")
+        // the app reads its data from this repository's `data` branch (written by the scraper)
+        val repo = System.getenv("GITHUB_REPOSITORY") ?: "elinadavbeck2012-cpu/2k-Ratings"
+        buildConfigField("String", "DATA_REPO", "\"$repo\"")
+        buildConfigField("String", "RELEASES_URL", "\"https://github.com/$repo/releases/latest\"")
     }
 
     signingConfigs {
@@ -93,11 +89,7 @@ dependencies {
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
-
-    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
-    implementation("com.google.firebase:firebase-firestore")
-    implementation("com.google.firebase:firebase-messaging")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")

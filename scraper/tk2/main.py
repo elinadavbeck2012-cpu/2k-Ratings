@@ -23,7 +23,7 @@ from .parse_2kratings import (BASE, ParseError, RosterPlayer, build_attribute_ca
                               parse_player_page, parse_roster, parse_team_abbreviations,
                               parse_team_links, parse_team_title)
 from .parse_official import URL as OFFICIAL_URL, parse_official
-from .store import FirestoreStore, open_store
+from .store import open_store
 
 log = logging.getLogger("tk2")
 ET = ZoneInfo("America/New_York")
@@ -38,7 +38,6 @@ ERAS_REFRESH_DAYS = 7
 class Run:
     def __init__(self):
         self.store = open_store()
-        self.firebase = isinstance(self.store, FirestoreStore)
         cache = os.environ.get("HTTP_CACHE_DIR", ".http-cache")
         self.f = Fetcher(cache, delay=float(os.environ.get("REQUEST_DELAY", "3")))
         self.wiki = Fetcher(cache, delay=1.0)
@@ -262,9 +261,9 @@ class Run:
             self.meta["currentVersion"] = int(self.meta.get("currentVersion", 0)) + 1
             self.notes.append(f"NEW UPDATE {uid}: {len(movers)} movers")
             try:
-                notify.send_update_notification(uid, len(movers), self.firebase)
+                notify.send_update_notification(uid, len(movers))
             except Exception as exc:  # noqa: BLE001 - never lose the saved update over a push failure
-                self.err(f"FCM send failed: {exc}")
+                self.err(f"notification hook failed: {exc}")
         else:
             # roster moves, new signings: refresh without creating an update; keep deltas
             docs = []
@@ -346,7 +345,7 @@ def main(argv: list[str]) -> int:
         if run.meta:
             run.save_meta()
     report = {"mode": mode, "errors": run.errors, "notes": run.notes,
-              "requests": run.f.request_count + run.wiki.request_count, "firebase": run.firebase}
+              "requests": run.f.request_count + run.wiki.request_count}
     with open(os.environ.get("RUN_REPORT", "run_report.json"), "w") as fh:
         json.dump(report, fh, ensure_ascii=False, indent=2)
     log.info("report: %s", report)

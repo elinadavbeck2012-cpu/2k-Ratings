@@ -52,7 +52,7 @@ fun ScreenTitle(title: String, kicker: String = "NBA 2K27") {
 @Composable
 fun SyncBanner(state: SyncState, hasData: Boolean) {
     val msg = when (state) {
-        SyncState.NOT_CONFIGURED -> "השרת עדיין לא הוגדר. אחרי חיבור Firebase הנתונים יופיעו כאן."
+        SyncState.NOT_CONFIGURED -> "הנתונים עדיין לא פורסמו. אחרי הריצה הראשונה של איסוף הנתונים ב-GitHub הם יופיעו כאן."
         SyncState.OFFLINE -> if (hasData) "אין חיבור לאינטרנט. מוצגים הנתונים השמורים." else "אין חיבור לאינטרנט."
         SyncState.ERROR -> if (hasData) "הרענון נכשל. מוצגים הנתונים השמורים." else "טעינת הנתונים נכשלה. נסו שוב."
         else -> return

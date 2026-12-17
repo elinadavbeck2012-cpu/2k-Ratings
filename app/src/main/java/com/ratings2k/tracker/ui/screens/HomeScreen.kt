@@ -110,6 +110,8 @@ fun HomeScreen(vm: MainViewModel, openMovers: (String) -> Unit) {
                                 color = Palette.Gold, fontWeight = FontWeight.Bold,
                             )
                         }
+                        Text("בדרך כלל ביום חמישי, בין 19:00 ל-20:00 (שעון ישראל)",
+                            color = Palette.TextDim, fontSize = 12.sp)
                     }
                 }
             }

@@ -66,7 +66,7 @@ fun SettingsScreen(vm: MainViewModel) {
                         SyncState.SYNCING -> "מרענן..."
                         SyncState.OK -> "מעודכן"
                         SyncState.OFFLINE -> "אין חיבור, מוצגים נתונים שמורים"
-                        SyncState.NOT_CONFIGURED -> "השרת עדיין לא הוגדר"
+                        SyncState.NOT_CONFIGURED -> "הנתונים עדיין לא פורסמו"
                         SyncState.ERROR -> "הרענון האחרון נכשל"
                         SyncState.IDLE -> ""
                     }, color = Palette.TextDim, fontSize = 13.sp,

@@ -1,7 +1,8 @@
-"""Storage. Firestore when FIREBASE_SERVICE_ACCOUNT is set (the JSON key, from a GitHub
-Secret), otherwise a local folder of JSON files (dry runs and tests).
+"""Storage: a folder of JSON files. In GitHub Actions that folder is a checkout of the
+repository's `data` branch, which the workflow commits and pushes after each run; the app
+downloads the files from raw.githubusercontent.com.
 
-Layout (each a single document, all well under Firestore's 1 MiB limit):
+Layout (<folder>/<doc>.json):
   meta/state           schedule, attribute catalog, versions, detection state
   current/latest       every Current player: ovr, attributes, latest-update deltas
   history/current      per-player overall at each past update
@@ -38,29 +39,5 @@ class LocalStore:
         return sorted(p.stem for p in d.glob("*.json")) if d.exists() else []
 
 
-class FirestoreStore:
-    def __init__(self, service_account_json: str):
-        import firebase_admin
-        from firebase_admin import credentials, firestore
-        info = json.loads(service_account_json)
-        if not firebase_admin._apps:
-            firebase_admin.initialize_app(credentials.Certificate(info))
-        self.db = firestore.client()
-        self.project_id = info.get("project_id")
-
-    def get(self, col: str, doc: str) -> dict | None:
-        snap = self.db.collection(col).document(doc).get()
-        return snap.to_dict() if snap.exists else None
-
-    def set(self, col: str, doc: str, data: dict):
-        self.db.collection(col).document(doc).set(data)
-
-    def list_ids(self, col: str) -> list[str]:
-        return sorted(d.id for d in self.db.collection(col).list_documents())
-
-
 def open_store():
-    sa = os.environ.get("FIREBASE_SERVICE_ACCOUNT", "").strip()
-    if sa:
-        return FirestoreStore(sa)
     return LocalStore(os.environ.get("LOCAL_STORE_DIR", "out"))

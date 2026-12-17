@@ -2,7 +2,10 @@ name: Ratings scraper
 
 on:
   schedule:
-    - cron: '17 */2 * * *'   # every 2 hours (minute 17 avoids the top-of-hour rush)
+    - cron: '17 */2 * * *'        # every 2 hours (minute 17 avoids the top-of-hour rush)
+    # Updates usually land on Thursday around 19:00-20:00 Israel time (16:00-18:00 UTC),
+    # so on Thursday evenings check every 15 minutes.
+    - cron: '7,22,37,52 15-20 * * 4'
   workflow_dispatch:
     inputs:
       mode:
@@ -12,7 +15,7 @@ on:
         options: [check, backfill, eras]
 
 permissions:
-  contents: read
+  contents: write     # the scraper publishes its JSON files to the `data` branch
   issues: write
   actions: write
 
@@ -25,7 +28,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 330
     env:
-      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      LOCAL_STORE_DIR: out
+      # scheduled runs keep the slow rookie-rating lookups short so the update check stays quick
+      ROOKIE_BUDGET_MIN: ${{ github.event_name == 'schedule' && '40' || '150' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -48,23 +53,43 @@ jobs:
           key: http-cache-${{ github.run_id }}
           restore-keys: http-cache-
 
-      - name: Check that Firebase is configured
-        id: cfg
+      - name: Get the published data (data branch)
         run: |
-          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
-            echo "::warning::FIREBASE_SERVICE_ACCOUNT secret is missing. Skipping the scrape until it is added."
-            echo "ok=false" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git clone --quiet --depth 1 --branch data \
+              "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" scraper/out
           else
-            echo "ok=true" >> "$GITHUB_OUTPUT"
+            echo "No data branch yet: this run builds everything from scratch."
+            mkdir -p scraper/out
           fi
 
       - name: Scrape and store
-        if: steps.cfg.outputs.ok == 'true'
+        id: scrape
         working-directory: scraper
         run: python -m tk2.main "${{ inputs.mode || 'check' }}"
 
+      # The data branch holds one commit with the current files (old commits are dropped so
+      # the repository stays small; every past update is still kept inside the files).
+      - name: Publish the data
+        if: always() && steps.scrape.outcome != 'skipped'
+        working-directory: scraper/out
+        run: |
+          if [ ! -f meta/state.json ]; then echo "Nothing to publish."; exit 0; fi
+          rm -rf .git
+          git init --quiet -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit --quiet -m "Ratings data $(date -u +%Y-%m-%dT%H:%MZ)"
+          for i in 1 2 3 4; do
+            git push --quiet --force \
+              "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
+
       - name: Upload run report
-        if: always() && steps.cfg.outputs.ok == 'true'
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: run-report
@@ -99,7 +124,7 @@ jobs:
                     `פרטי הריצה: ${run}\n\n\`\`\`json\n${report}\n\`\`\``});
 
       - name: Close the alert once things work again
-        if: success() && steps.cfg.outputs.ok == 'true'
+        if: success()
         uses: actions/github-script@v7
         with:
           script: |

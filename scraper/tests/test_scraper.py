@@ -199,7 +199,7 @@ def test_pipeline_backfill_then_update(tmp_path, monkeypatch):
     run2.f = run2.wiki = FakeFetcher(build_pages(ovrs2, {"p1": 2, "p2": -2}))
     run2.now = dt.datetime(2027, 1, 8, 18, tzinfo=dt.timezone.utc)
     sent = []
-    monkeypatch.setattr(m.notify, "send_update_notification", lambda uid, n, en: sent.append((uid, n)))
+    monkeypatch.setattr(m.notify, "send_update_notification", lambda uid, n, en=True: sent.append((uid, n)))
     run2.check()
     run2.save_meta()
     meta = st.get("meta", "state")

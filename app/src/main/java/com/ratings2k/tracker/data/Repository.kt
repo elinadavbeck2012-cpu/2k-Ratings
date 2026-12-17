@@ -1,8 +1,7 @@
 package com.ratings2k.tracker.data
 
+import com.ratings2k.tracker.BuildConfig
 import android.content.Context
-import com.google.firebase.FirebaseApp
-import com.google.firebase.firestore.FirebaseFirestore
 import com.ratings2k.tracker.data.db.AppDatabase
 import com.ratings2k.tracker.data.db.HistoryEntity
 import com.ratings2k.tracker.data.db.MetaEntity
@@ -17,15 +16,26 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.nullable
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
+import java.io.FileNotFoundException
+import java.net.HttpURLConnection
+import java.net.URL
 
-/** Single source of truth: the UI reads Room only; sync() refreshes Room from Firestore. */
+/** Single source of truth: the UI reads Room only; sync() refreshes Room from the JSON files the
+ *  scraper publishes on the repository's `data` branch. */
 class Repository(private val context: Context, db: AppDatabase) {
     private val dao = db.dao()
     private val json = Json { ignoreUnknownKeys = true }
@@ -55,25 +65,24 @@ class Repository(private val context: Context, db: AppDatabase) {
             it.oldRating, it.newRating) }
     }
 
-    val isConfigured: Boolean get() = FirebaseApp.getApps(context).isNotEmpty()
-
     suspend fun sync(force: Boolean = false): SyncState = mutex.withLock {
-        if (!isConfigured) return SyncState.NOT_CONFIGURED.also { _syncState.value = it }
         _syncState.value = SyncState.SYNCING
         val result = try {
             withTimeout(60_000) { withContext(Dispatchers.IO) { doSync(force) } }
             SyncState.OK
         } catch (e: Exception) {
-            if (e is java.io.IOException || e.javaClass.simpleName.contains("Firestore")) SyncState.OFFLINE
-            else SyncState.ERROR
+            when (e) {
+                is NotPublishedYet -> SyncState.NOT_CONFIGURED
+                is java.io.IOException, is kotlinx.coroutines.TimeoutCancellationException -> SyncState.OFFLINE
+                else -> SyncState.ERROR
+            }
         }
         _syncState.value = result
         result
     }
 
     private suspend fun doSync(force: Boolean) {
-        val fs = FirebaseFirestore.getInstance()
-        val meta = fs.document("meta/state").get().await().data ?: return
+        val meta = fetch("meta/state") ?: throw NotPublishedYet()
         val version = meta.num("version")
         if (!force && dao.metaValue("version")?.toIntOrNull() == version) {
             putMeta("lastSync" to System.currentTimeMillis().toString()); return
@@ -85,10 +94,10 @@ class Repository(private val context: Context, db: AppDatabase) {
 
         val currentVersion = meta.num("currentVersion")
         if (force || dao.metaValue("currentVersion")?.toIntOrNull() != currentVersion) {
-            val cur = fs.document("current/latest").get().await().data
+            val cur = fetch("current/latest")
             val players = (cur?.get("players") as? List<*>).orEmpty().mapNotNull { (it as? Map<*, *>)?.toEntity(Era.CURRENT) }
             if (players.isNotEmpty()) dao.replaceEra(Era.CURRENT.key, players)
-            val hist = fs.document("history/current").get().await().data
+            val hist = fetch("history/current")
             val hUpdates = (hist?.get("updates") as? List<*>).orEmpty().map { it.str() }
             val rows = mutableListOf<HistoryEntity>()
             (hist?.get("players") as? Map<*, *>)?.forEach { (pid, vals) ->
@@ -105,7 +114,7 @@ class Repository(private val context: Context, db: AppDatabase) {
         val have = dao.loadedUpdateIds().toSet()
         for (id in updates) {
             if (id in have && id != latest && !force) continue
-            val doc = fs.document("updates/$id").get().await().data ?: continue
+            val doc = fetch("updates/$id") ?: continue
             val movers = (doc["movers"] as? List<*>).orEmpty().mapNotNull { m ->
                 (m as? Map<*, *>)?.let {
                     val old = (it["old"] as? Number)?.toInt() ?: return@let null
@@ -119,7 +128,7 @@ class Repository(private val context: Context, db: AppDatabase) {
         val erasVersion = meta.num("erasVersion")
         if (force || dao.metaValue("erasVersion")?.toIntOrNull() != erasVersion) {
             for (era in listOf(Era.CLASSIC, Era.ALLTIME)) {
-                val d = fs.document("eras/${era.key}").get().await().data ?: continue
+                val d = fetch("eras/${era.key}") ?: continue
                 val list = (d["players"] as? List<*>).orEmpty().mapNotNull { (it as? Map<*, *>)?.toEntity(era) }
                 if (list.isNotEmpty()) dao.replaceEra(era.key, list)
             }
@@ -143,6 +152,47 @@ class Repository(private val context: Context, db: AppDatabase) {
             "lastSync" to System.currentTimeMillis().toString(),
         )
     }
+
+    /** Latest update id from a small download, for the background check. Null when unknown. */
+    suspend fun remoteLatestUpdate(): String? = withContext(Dispatchers.IO) {
+        fetch("meta/state")?.get("latestUpdate")?.toString()?.takeIf { it.isNotEmpty() }
+    }
+
+    suspend fun localLatestUpdate(): String? = dao.metaValue("latestUpdate")?.takeIf { it.isNotEmpty() }
+
+    /** GET one published document; null when it does not exist (404). */
+    private fun fetch(path: String): Map<String, Any?>? {
+        val conn = (URL("$DATA_URL/$path.json?t=${System.currentTimeMillis() / 60_000}").openConnection()
+            as HttpURLConnection).apply {
+            connectTimeout = 15_000; readTimeout = 30_000
+            setRequestProperty("Accept-Encoding", "gzip")
+            setRequestProperty("Cache-Control", "no-cache")
+        }
+        try {
+            val code = conn.responseCode
+            if (code == 404) return null
+            if (code !in 200..299) throw java.io.IOException("HTTP $code for $path")
+            val raw = conn.inputStream.let {
+                if (conn.contentEncoding == "gzip") java.util.zip.GZIPInputStream(it) else it
+            }.use { it.readBytes().decodeToString() }
+            @Suppress("UNCHECKED_CAST")
+            return json.parseToJsonElement(raw).toAny() as? Map<String, Any?>
+        } catch (e: FileNotFoundException) {
+            return null
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun JsonElement.toAny(): Any? = when (this) {
+        is JsonNull -> null
+        is JsonObject -> mapValues { it.value.toAny() }
+        is JsonArray -> map { it.toAny() }
+        is JsonPrimitive -> if (isString) content
+            else booleanOrNull ?: longOrNull ?: doubleOrNull ?: content
+    }
+
+    private class NotPublishedYet : Exception()
 
     private suspend fun putMeta(vararg pairs: Pair<String, String>) =
         dao.putMeta(pairs.map { MetaEntity(it.first, it.second) })
@@ -171,6 +221,10 @@ class Repository(private val context: Context, db: AppDatabase) {
         deltas = deltas?.let { runCatching { json.decodeFromString(intList, it).map { d -> d ?: 0 } }.getOrNull() },
         potential = potential, rookieGame = rookieGame, rookieRating = rookieRating, rookieStatus = rookieStatus,
     )
+
+    companion object {
+        const val DATA_URL = "https://raw.githubusercontent.com/${BuildConfig.DATA_REPO}/data"
+    }
 
     private fun Map<String, Any?>.num(key: String) = (this[key] as? Number)?.toInt() ?: 0
     private fun Any?.str() = this?.toString() ?: ""

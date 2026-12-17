@@ -6,10 +6,10 @@ import android.app.NotificationManager
 import com.ratings2k.tracker.data.Repository
 import com.ratings2k.tracker.data.Settings
 import com.ratings2k.tracker.data.db.AppDatabase
+import com.ratings2k.tracker.work.UpdateCheckWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 class App : Application() {
     lateinit var repository: Repository
@@ -25,7 +25,7 @@ class App : Application() {
                 description = "התראה על כל עדכון רייטינג חדש ב-NBA 2K27"
             }
         )
-        scope.launch { runCatching { settings.applySaved() } }
+        UpdateCheckWorker.schedule(this)
     }
 
     companion object { const val CHANNEL_ID = "rating_updates" }
