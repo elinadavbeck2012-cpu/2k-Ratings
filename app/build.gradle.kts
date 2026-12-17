@@ -66,7 +66,9 @@ android {
 }
 
 tasks.withType<Test>().configureEach {
-    systemProperty("screenshots", (project.findProperty("screenshots") ?: "false").toString())
+    val screenshots = (project.findProperty("screenshots") ?: "false").toString()
+    systemProperty("screenshots", screenshots)
+    if (screenshots != "true") filter { excludeTestsMatching("*ScreenshotTest") }
     // optional: a folder with pre-downloaded Robolectric runtime jars (for offline machines)
     System.getenv("ROBOLECTRIC_DEPS_DIR")?.let {
         systemProperty("robolectric.offline", "true")
