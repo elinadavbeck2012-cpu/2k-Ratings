@@ -1,0 +1,21 @@
+# secrets: never commit
+*.jks
+*.keystore
+google-services.json
+service-account*.json
+keystore.properties
+local.properties
+# build
+.gradle/
+build/
+app/build/
+.idea/
+*.iml
+captures/
+.kotlin/
+# scraper
+__pycache__/
+.pytest_cache/
+scraper/out/
+scraper/.http-cache/
+scraper/run_report.json

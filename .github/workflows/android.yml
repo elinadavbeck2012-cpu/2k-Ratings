@@ -1,0 +1,85 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - 'app/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Write secrets to files (never committed)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "FIREBASE_NOTE=" >> "$GITHUB_ENV"
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON secret is missing: the app will build without a server connection."
+            echo "FIREBASE_NOTE=⚠️ גרסה זו נבנתה בלי חיבור לשרת (חסר הסוד GOOGLE_SERVICES_JSON)." >> "$GITHUB_ENV"
+          fi
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "SIGN_NOTE=" >> "$GITHUB_ENV"
+          else
+            echo "::warning::KEYSTORE_BASE64 secret is missing: signing with a temporary debug key."
+            echo "SIGN_NOTE=⚠️ גרסת ניסיון חתומה במפתח זמני. אחרי הוספת מפתח החתימה תצטרכו להסיר אותה לפני התקנת הגרסה הבאה." >> "$GITHUB_ENV"
+          fi
+
+      - name: Unit tests and release build
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.0.${{ github.run_number }}
+        run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk 2K-Ratings.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: 2K-Ratings-apk
+          path: 2K-Ratings.apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: רייטינג 2K גרסה 1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          files: 2K-Ratings.apk
+          body: |
+            הורידו את הקובץ **2K-Ratings.apk** למטה והתקינו בטלפון.
+            קישור קבוע לגרסה האחרונה: https://github.com/${{ github.repository }}/releases/latest/download/2K-Ratings.apk
+
+            ${{ env.FIREBASE_NOTE }}
+            ${{ env.SIGN_NOTE }}
