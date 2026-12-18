@@ -81,9 +81,11 @@ fun SettingsScreen(vm: MainViewModel) {
         SectionCard(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("גרסת האפליקציה ${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                OutlinedButton(onClick = {
-                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.RELEASES_URL)))
-                }) { Text("בדיקה אם יש גרסה חדשה") }
+                val msg by vm.updateMessage.collectAsState()
+                Text("האפליקציה מתעדכנת מכאן, בלי להוריד קובץ. כשיוצאת גרסה חדשה תופיע הודעה.",
+                    color = Palette.TextDim, fontSize = 13.sp)
+                OutlinedButton(onClick = { vm.checkAppUpdate(manual = true) }) { Text("בדיקה אם יש גרסה חדשה") }
+                msg?.let { Text(it, color = Palette.Gold, fontSize = 13.sp) }
             }
         }
         Text(

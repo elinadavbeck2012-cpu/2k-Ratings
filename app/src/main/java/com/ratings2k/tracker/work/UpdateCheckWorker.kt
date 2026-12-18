@@ -31,7 +31,28 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) : CoroutineW
         if (before != null && after != null && after != before && app.settings.notificationsEnabled.first()) {
             notify(applicationContext, after)
         }
+        checkAppVersion()
         return Result.success()
+    }
+
+    /** Once per new app version: a notification that opens the app (which shows the update prompt). */
+    private suspend fun checkAppVersion() {
+        val prefs = applicationContext.getSharedPreferences("app_update", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong("checkedAt", 0) < 12 * 3600_000L) return
+        prefs.edit().putLong("checkedAt", now).apply()
+        val r = com.ratings2k.tracker.update.AppUpdater.newer() ?: return
+        if (prefs.getInt("notified", 0) >= r.versionCode) return
+        prefs.edit().putInt("notified", r.versionCode).apply()
+        val pi = PendingIntent.getActivity(applicationContext, 7,
+            Intent(applicationContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val n = NotificationCompat.Builder(applicationContext, App.CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_notify)
+            .setContentTitle("גרסה חדשה של האפליקציה זמינה")
+            .setContentText("הקישו כדי לעדכן מתוך האפליקציה")
+            .setAutoCancel(true).setContentIntent(pi).build()
+        runCatching { NotificationManagerCompat.from(applicationContext).notify(7, n) }
     }
 
     companion object {

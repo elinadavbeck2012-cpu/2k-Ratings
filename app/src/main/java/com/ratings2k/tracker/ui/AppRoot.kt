@@ -70,7 +70,9 @@ fun AppRoot(app: App, pendingUpdate: MutableStateFlow<String?>) {
 
     androidx.compose.runtime.CompositionLocalProvider(
         com.ratings2k.tracker.ui.components.LocalPhotos provides photos,
-    ) { Scaffold(
+    ) {
+    com.ratings2k.tracker.ui.components.UpdateDialog(vm)
+    Scaffold(
         containerColor = Palette.Background,
         bottomBar = {
             NavigationBar(containerColor = Palette.Surface) {
