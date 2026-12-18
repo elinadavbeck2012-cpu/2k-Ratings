@@ -106,3 +106,10 @@ h2 { font-size: 14px; color: var(--dim); margin: 14px 20px 4px; }
 #nav button.on { color: var(--accent); }
 #nav .ni { font-size: 20px; line-height: 1.2; }
 .cu { color: var(--up); } .cd { color: var(--down); }
+.av { position: relative; flex: none; width: 42px; height: 42px; border-radius: 50%; overflow: hidden; background: var(--high); border: 1px solid var(--outline); display: inline-flex; align-items: center; justify-content: center; }
+.av i { font-style: normal; font-weight: 800; font-size: 13px; color: var(--dim); }
+.av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
+.av.xl { width: 112px; height: 112px; border-width: 2px; }
+.av.xl i { font-size: 34px; }
+.headwrap { position: relative; flex: none; }
+.badge.xl.ovr { position: absolute; bottom: -6px; inset-inline-start: -10px; width: 52px; height: 52px; font-size: 24px; border-radius: 14px; border: 3px solid var(--surface); }

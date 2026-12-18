@@ -1,5 +1,6 @@
 package com.ratings2k.tracker.ui.screens
 
+import com.ratings2k.tracker.ui.components.PlayerPhoto
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -57,8 +58,9 @@ fun PlayerScreen(vm: MainViewModel, era: Era, id: String, onBack: () -> Unit) {
 @Composable
 private fun Header(p: Player) {
     Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-        RatingBadge(p.ovr, size = 96.dp, fontSize = 44.sp)
-        Column(Modifier.padding(start = 18.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        PlayerPhoto(p.id, p.name, size = 104.dp, modifier = Modifier.padding(end = 14.dp))
+        RatingBadge(p.ovr, size = 80.dp, fontSize = 38.sp)
+        Column(Modifier.padding(start = 16.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("OVERALL", color = Palette.TextDim, fontWeight = FontWeight.Black, letterSpacing = 2.sp, fontSize = 12.sp)
             EraTag(p.era)
             if (p.era == Era.CURRENT && p.ovrDiff != null && p.ovrDiff != 0) {

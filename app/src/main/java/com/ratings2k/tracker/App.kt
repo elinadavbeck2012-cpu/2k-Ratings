@@ -25,7 +25,7 @@ class App : Application() {
                 description = "התראה על כל עדכון רייטינג חדש ב-NBA 2K27"
             }
         )
-        UpdateCheckWorker.schedule(this)
+        runCatching { UpdateCheckWorker.schedule(this) } // not available in UI tests
     }
 
     companion object { const val CHANNEL_ID = "rating_updates" }

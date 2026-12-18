@@ -1,5 +1,6 @@
 package com.ratings2k.tracker.ui.screens
 
+import com.ratings2k.tracker.ui.components.PlayerPhoto
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -87,6 +88,7 @@ fun SearchScreen(vm: MainViewModel, openPlayer: (Era, String) -> Unit) {
                             .clickable { openPlayer(p.era, p.id) }.padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        PlayerPhoto(p.id, p.name, modifier = Modifier.padding(end = 10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(p.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${p.team} · ${p.positionText}", color = Palette.TextDim, fontSize = 12.sp,

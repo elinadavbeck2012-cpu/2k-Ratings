@@ -1,5 +1,6 @@
 package com.ratings2k.tracker.ui.screens
 
+import com.ratings2k.tracker.ui.components.PlayerPhoto
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -87,6 +88,7 @@ fun MoversScreen(vm: MainViewModel, updateId: String, onBack: () -> Unit, openPl
                 ) {
                     Text("${i + 1}", color = Palette.TextDim, fontWeight = FontWeight.Black,
                         fontSize = 15.sp, modifier = Modifier.width(34.dp))
+                    PlayerPhoto(m.playerId, m.name, modifier = Modifier.padding(end = 10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(m.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${m.team} · ${m.positions.joinToString("/")}", color = Palette.TextDim, fontSize = 12.sp)

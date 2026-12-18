@@ -42,6 +42,7 @@ class Repository(private val context: Context, db: AppDatabase) {
     private val intList = ListSerializer(Int.serializer().nullable)
     private val catalogSer = ListSerializer(AttributeDef.serializer())
     private val stringList = ListSerializer(String.serializer())
+    private val photoSer = kotlinx.serialization.builtins.MapSerializer(String.serializer(), String.serializer())
     private val mutex = Mutex()
 
     private val _syncState = MutableStateFlow(SyncState.IDLE)
@@ -56,6 +57,11 @@ class Repository(private val context: Context, db: AppDatabase) {
         m["catalog"]?.let { runCatching { json.decodeFromString(catalogSer, it) }.getOrNull() } ?: emptyList()
     }
     val loadedUpdates = dao.loadedUpdates()
+
+    /** player id -> photo URL (ESPN); players without a photo are missing. */
+    val photos: Flow<Map<String, String>> = meta.map { m ->
+        m["photos"]?.let { runCatching { json.decodeFromString(photoSer, it) }.getOrNull() } ?: emptyMap()
+    }
 
     fun player(era: Era, id: String): Flow<Player?> = dao.player(era.key, id).map { it?.toModel() }
     fun history(id: String): Flow<List<HistoryPoint>> =
@@ -123,6 +129,15 @@ class Repository(private val context: Context, db: AppDatabase) {
                 }
             }
             dao.replaceMovers(id, doc["label"].str(), movers)
+        }
+
+        val photosVersion = meta.num("headshotsVersion")
+        if (photosVersion > 0 && (force || dao.metaValue("photosVersion")?.toIntOrNull() != photosVersion)) {
+            fetch("headshots/all")?.let { doc ->
+                val base = doc["base"].str()
+                val ids = (doc["ids"] as? Map<*, *>).orEmpty().entries.associate { (k, v) -> k.str() to "$base$v.png" }
+                putMeta("photos" to json.encodeToString(photoSer, ids), "photosVersion" to photosVersion.toString())
+            }
         }
 
         val erasVersion = meta.num("erasVersion")

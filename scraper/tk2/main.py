@@ -17,7 +17,7 @@ import sys
 import time
 from zoneinfo import ZoneInfo
 
-from . import notify, rookie, schedule as sched
+from . import headshots, notify, rookie, schedule as sched
 from .fetch import Fetcher, FetchError
 from .parse_2kratings import (BASE, ParseError, RosterPlayer, build_attribute_catalog,
                               parse_player_page, parse_roster, parse_team_abbreviations,
@@ -325,6 +325,20 @@ class Run:
         self.meta["erasVersion"] = int(self.meta.get("erasVersion", 0)) + 1
         self.notes.append("eras refreshed")
 
+    # ---------- player photos ----------
+    def photos(self):
+        cache = self.store.get("cache", "headshots") or {}
+        current = (self.store.get("current", "latest") or {}).get("players", [])
+        eras = {e: (self.store.get("eras", e) or {}).get("players", []) for e in ("classic", "alltime")}
+        budget = float(os.environ.get("HEADSHOT_BUDGET_MIN", "10")) * 60
+        doc, cache, complete = headshots.build(self.wiki, current, eras, cache, budget)
+        self.store.set("headshots", "all", doc)
+        self.store.set("cache", "headshots", cache)
+        if complete:
+            self.meta["headshotsAt"] = self.now.isoformat()
+        self.meta["headshotsVersion"] = int(self.meta.get("headshotsVersion", 0)) + 1
+        self.notes.append(f"photos: {len(doc['ids'])} players{'' if complete else ' (more next run)'}")
+
 
 def main(argv: list[str]) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -340,6 +354,13 @@ def main(argv: list[str]) -> int:
         if mode == "eras" or not eras_at or (
                 run.now - dt.datetime.fromisoformat(eras_at) > dt.timedelta(days=ERAS_REFRESH_DAYS)):
             run.eras()
+        shots_at = run.meta.get("headshotsAt")
+        if not shots_at or run.now - dt.datetime.fromisoformat(shots_at) > dt.timedelta(days=1):
+            try:
+                run.photos()
+            except (FetchError, ValueError) as exc:  # photos are optional: never fail the run
+                log.warning("photos skipped: %s", exc)
+                run.notes.append(f"photos skipped: {exc}")
     except (FetchError, ParseError) as exc:
         fatal = str(exc)
         run.err(f"FATAL: {exc}")

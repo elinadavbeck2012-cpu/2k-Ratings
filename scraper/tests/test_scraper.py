@@ -217,3 +217,14 @@ def test_pipeline_backfill_then_update(tmp_path, monkeypatch):
     run3.now = dt.datetime(2027, 1, 8, 20, tzinfo=dt.timezone.utc)
     run3.check()
     assert run3.f.request_count == 2  # movers page + official page only
+
+
+def test_headshot_name_matching():
+    from tk2.headshots import norm_name, same_person
+    assert norm_name("Jimmy Butler III") == "jimmy butler"
+    assert norm_name("L.J. Cryer") == norm_name("LJ Cryer")
+    assert norm_name("Luka Dončić") == "luka doncic"
+    assert norm_name("De’Anthony Melton") == "deanthony melton"
+    assert same_person("nic claxton", "nicolas claxton", loose=True)
+    assert not same_person("nic claxton", "nicolas claxton", loose=False)
+    assert not same_person("seth curry", "stephen curry", loose=True)

@@ -1,5 +1,6 @@
 package com.ratings2k.tracker.ui.screens
 
+import com.ratings2k.tracker.ui.components.PlayerPhoto
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -114,6 +115,7 @@ fun TopScreen(vm: MainViewModel, openPlayer: (Era, String) -> Unit) {
                 ) {
                     Text("${i + 1}", color = if (i < 3) Palette.Gold else Palette.TextDim,
                         fontWeight = FontWeight.Black, modifier = Modifier.width(34.dp))
+                    PlayerPhoto(p.id, p.name, modifier = Modifier.padding(end = 10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(p.name, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${p.team} · ${p.positionText}", color = Palette.TextDim, fontSize = 12.sp,

@@ -9,7 +9,7 @@ const POSITIONS = ["PG", "SG", "SF", "PF", "C"];
 const ERAS = { current: "נוכחי", classic: "קלאסי", alltime: "כל הזמנים" };
 
 const S = {
-  meta: null, current: [], history: null, eras: { classic: null, alltime: null },
+  meta: null, current: [], history: null, eras: { classic: null, alltime: null }, photos: null,
   movers: {}, status: "loading", lastSync: Number(localStorage.getItem("lastSync") || 0),
   top: { era: "current", pos: "All", attr: "ovr" }, moversSort: "rating", query: "",
 };
@@ -38,6 +38,9 @@ async function sync() {
       S.movers = {};
     }
     if (!sameEras) { S.eras = { classic: null, alltime: null }; loadEras(); }
+    if (!S.photos || S.photosVersion !== meta.headshotsVersion) {
+      getJSON("headshots/all").then((d) => { S.photos = d; S.photosVersion = meta.headshotsVersion; render(); }).catch(() => {});
+    }
     if (!localStorage.getItem("lastSeenUpdate")) localStorage.setItem("lastSeenUpdate", meta.latestUpdate || "");
     S.status = "ok";
     S.lastSync = Date.now(); localStorage.setItem("lastSync", String(S.lastSync));
@@ -100,6 +103,17 @@ function chg(c) {
   return `<span class="chg ${cls}" dir="ltr">${c > 0 ? "+" : ""}${c}</span>`;
 }
 const counts = (up, down) => `<div class="stats"><span><b class="cu">▲ ${up}</b> עלו</span><span><b class="cd">▼ ${down}</b> ירדו</span></div>`;
+// Player photo (ESPN). Small resized copy in lists; initials when there is no photo.
+function photo(p, cls = "") {
+  const id = S.photos?.ids?.[p.id];
+  const ini = esc((p.n || "").split(/\s+/).map((w) => w[0] || "").slice(0, 2).join(""));
+  if (!id) return `<span class="av ${cls}"><i>${ini}</i></span>`;
+  const full = `${S.photos.base}${id}.png`;
+  const src = cls === "xl" ? full
+    : `https://a.espncdn.com/combiner/i?img=/i/headshots/nba/players/full/${id}.png&w=120&h=88`;
+  return `<span class="av ${cls}"><i>${ini}</i><img src="${src}" alt="" loading="lazy" decoding="async"
+    onerror="this.src!=='${full}'?this.src='${full}':this.remove()"></span>`;
+}
 const bdi = (s) => `<bdi>${esc(s)}</bdi>`;
 const posText = (p) => (p || []).join("/");
 const eraTag = (e) => `<span class="tag era-${e}">${ERAS[e]}</span>`;
@@ -152,7 +166,7 @@ function viewHome() {
 
 function playerRow(p, era, rank, value = p.o, extra = "") {
   return `<button class="prow" data-go="#/player/${era}/${encodeURIComponent(p.id)}">
-    <span class="rank">${rank}</span>${badge(value)}
+    <span class="rank">${rank}</span>${badge(value)}${photo(p)}
     <span class="pinfo"><span class="pname">${bdi(p.n)}</span><span class="psub">${bdi(p.t)} · ${posText(p.p)}${extra}</span></span>
   </button>`;
 }
@@ -226,7 +240,7 @@ function viewMovers(id) {
   <div class="pad">${counts(up, sorted.length - up)}</div>
   ${sorted.length ? `<section class="list">${sorted.map((m, i) => `
     <button class="mrow" data-go="#/player/current/${encodeURIComponent(m.id)}">
-      <span class="rank">${i + 1}</span>
+      <span class="rank">${i + 1}</span>${photo(m)}
       <span class="pinfo"><span class="pname">${bdi(m.n)}</span><span class="psub">${bdi(m.t)} · ${posText(m.p)}</span></span>
       <span class="trans" dir="ltr">${badge(m.old, "sm")}<span class="arrow">→</span>${badge(m.new, "sm")}</span>
       ${chg(m.new - m.old)}
@@ -257,7 +271,7 @@ function resultsHtml(q, results) {
   if (!q) return empty("הקלידו שם של שחקן נוכחי, קלאסי או של כל הזמנים");
   if (!results.length) return empty("לא נמצאו שחקנים");
   return results.map(({ p, era }) => `<button class="prow" data-go="#/player/${era}/${encodeURIComponent(p.id)}">
-    ${badge(p.o)}<span class="pinfo"><span class="pname">${bdi(p.n)}</span><span class="psub">${bdi(p.t)} · ${posText(p.p)}</span></span>${eraTag(era)}</button>`).join("");
+    ${badge(p.o)}${photo(p)}<span class="pinfo"><span class="pname">${bdi(p.n)}</span><span class="psub">${bdi(p.t)} · ${posText(p.p)}</span></span>${eraTag(era)}</button>`).join("");
 }
 
 function viewPlayer(era, id) {
@@ -265,7 +279,7 @@ function viewPlayer(era, id) {
   const p = findPlayer(era, id);
   if (!p) return backBar("שחקן") + empty("השחקן לא נמצא");
   const head = `<section class="card phead">
-    ${badge(p.o, "xl")}
+    <span class="headwrap">${photo(p, "xl")}${badge(p.o, "xl ovr")}</span>
     <div class="grow"><div class="pname xlname">${bdi(p.n)}</div>
       <div class="dim">${bdi(p.t)} · ${posText(p.p)}</div>
       <div class="row gap">${eraTag(era)}${p.d ? `<span class="small">${chg(p.d)} בעדכון האחרון</span>` : ""}</div>

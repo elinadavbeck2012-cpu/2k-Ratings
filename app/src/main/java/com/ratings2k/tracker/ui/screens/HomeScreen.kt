@@ -1,5 +1,6 @@
 package com.ratings2k.tracker.ui.screens
 
+import com.ratings2k.tracker.ui.components.PlayerPhoto
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -124,6 +125,7 @@ fun HomeScreen(vm: MainViewModel, openMovers: (String) -> Unit) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text("${i + 1}", color = Palette.TextDim, fontWeight = FontWeight.Black,
                                     modifier = Modifier.width(24.dp))
+                                PlayerPhoto(p.id, p.name, modifier = Modifier.padding(end = 10.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(p.name, fontWeight = FontWeight.Bold)
                                     Text("${p.team} · ${p.positionText}", color = Palette.TextDim, fontSize = 12.sp)

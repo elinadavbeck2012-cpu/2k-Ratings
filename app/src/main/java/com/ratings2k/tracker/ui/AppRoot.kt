@@ -61,13 +61,16 @@ fun AppRoot(app: App, pendingUpdate: MutableStateFlow<String?>) {
             pendingUpdate.value = null
         }
     }
+    val photos by app.repository.photos.collectAsState(initial = emptyMap())
     val back by nav.currentBackStackEntryAsState()
     val current = back?.destination?.route
 
     val openMovers: (String) -> Unit = { nav.navigate("movers/$it") }
     val openPlayer: (Era, String) -> Unit = { era, id -> nav.navigate("player/${era.key}/$id") }
 
-    Scaffold(
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.ratings2k.tracker.ui.components.LocalPhotos provides photos,
+    ) { Scaffold(
         containerColor = Palette.Background,
         bottomBar = {
             NavigationBar(containerColor = Palette.Surface) {
@@ -111,5 +114,5 @@ fun AppRoot(app: App, pendingUpdate: MutableStateFlow<String?>) {
                     it.arguments?.getString("id").orEmpty(), { nav.popBackStack() })
             }
         }
-    }
+    } }
 }
