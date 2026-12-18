@@ -15,6 +15,16 @@
 4. לחצו **התקנה** ואז **פתיחה**.
 5. בפתיחה הראשונה האפליקציה תבקש הרשאה להתראות. אשרו כדי לקבל הודעה בכל עדכון רייטינג.
 
+## 🍏 אייפון (גרסת אינטרנט)
+
+1. פתחו באייפון ב-**Safari** את הקישור: **https://elinadavbeck2012-cpu.github.io/2k-Ratings/**
+2. לחצו על כפתור השיתוף (ריבוע עם חץ למעלה) ← **הוספה למסך הבית** ← **הוספה**.
+3. מעכשיו פותחים מהאייקון "רייטינג 2K", כמו אפליקציה רגילה. היא מתעדכנת לבד ועובדת גם בלי אינטרנט עם הנתונים האחרונים.
+
+> בגרסת האינטרנט אין התראות ברקע. כשפותחים אותה אחרי עדכון חדש, מופיעה בראש מסך הבית ההודעה "עדכון רייטינג חדש ב-2K זמין!".
+
+**הגדרה חד-פעמית (פעם אחת בלבד):** במאגר ב-GitHub: **Settings** ← **Pages** ← תחת **Source** בחרו **GitHub Actions**. אחר כך: **Actions** ← **Web app (iPhone)** ← **Run workflow**.
+
 ## 🔄 עדכון האפליקציה לגרסה חדשה
 
 - באפליקציה: **הגדרות** ← **בדיקה אם יש גרסה חדשה**. נפתח דף ההורדות.
@@ -108,6 +118,7 @@ User-Agent מזהה עם קישור למאגר, 3 שניות בין בקשות, 
 - `app/`: Kotlin, Jetpack Compose, Material 3, Room, WorkManager (בדיקת עדכונים ברקע). הנתונים נקראים מ-`raw.githubusercontent.com/<repo>/data/`. בדיקות: `./gradlew testReleaseUnitTest`
 - `scraper/`: Python. בדיקות: `cd scraper && python -m pytest`. הרצה מקומית שומרת JSON בתיקייה `out/`: `python -m tk2.main backfill`
 - `.github/workflows/scrape.yml`: תזמון כל שעתיים (וכל רבע שעה בחמישי בערב), פרסום לענף `data`, התראת כשל כ-Issue, שמירה על התזמון פעיל.
+- `web/`: גרסת האינטרנט (HTML/JS בלי שלב בנייה), מתפרסמת ל-GitHub Pages ב-`.github/workflows/web.yml`. בדיקות: `node web/tests/sorter.test.mjs`
 - `.github/workflows/android.yml`: בניית APK חתום ופרסום Release.
 
 </details>
