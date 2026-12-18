@@ -64,7 +64,7 @@ fun TopScreen(vm: MainViewModel, openPlayer: (Era, String) -> Unit) {
     val ranked = remember(players, era, pos, effectiveStat) {
         players.asSequence()
             .filter { it.era == era }
-            .filter { pos == "All" || pos in it.positions }
+            .filter { pos == "All" || it.positions.firstOrNull() == pos }  // primary position only
             .map { it to (if (effectiveStat >= 0) it.attrs.getOrNull(effectiveStat) else it.ovr) }
             .filter { it.second != null }
             .sortedWith(compareByDescending<Pair<com.ratings2k.tracker.data.Player, Int?>> { it.second }

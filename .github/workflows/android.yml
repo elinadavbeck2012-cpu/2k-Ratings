@@ -41,16 +41,22 @@ jobs:
             printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
             echo "SIGN_NOTE=" >> "$GITHUB_ENV"
+            echo "SIGNED=true" >> "$GITHUB_ENV"
           else
-            echo "::warning::KEYSTORE_BASE64 secret is missing: signing with a temporary debug key."
+            echo "::warning::KEYSTORE_BASE64 secret is missing: building with a temporary key and NOT publishing a release (it could not be installed over the real app)."
+            echo "SIGNED=false" >> "$GITHUB_ENV"
             echo "SIGN_NOTE=⚠️ גרסת ניסיון חתומה במפתח זמני. אחרי הוספת מפתח החתימה תצטרכו להסיר אותה לפני התקנת הגרסה הבאה." >> "$GITHUB_ENV"
           fi
+
+      # version numbers start above the hand-built 1.0.x versions so updates always install
+      - name: Version number
+        run: echo "VNUM=$(( ${{ github.run_number }} + 10 ))" >> "$GITHUB_ENV"
 
       - name: Unit tests and release build
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          VERSION_CODE: ${{ github.run_number }}
-          VERSION_NAME: 1.0.${{ github.run_number }}
+          VERSION_CODE: ${{ env.VNUM }}
+          VERSION_NAME: 1.0.${{ env.VNUM }}
         run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease
 
       - name: Rename APK
@@ -62,10 +68,11 @@ jobs:
           path: 2K-Ratings.apk
 
       - name: Publish GitHub Release
+        if: env.SIGNED == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: רייטינג 2K גרסה 1.0.${{ github.run_number }}
+          tag_name: v1.0.${{ env.VNUM }}
+          name: רייטינג 2K גרסה 1.0.${{ env.VNUM }}
           target_commitish: ${{ github.sha }}
           make_latest: true
           files: 2K-Ratings.apk
